@@ -425,10 +425,16 @@ static inline
 void shmem_internal_copy_self(void *dest, const void *source, size_t nelems)
 {
 #ifdef USE_FI_HMEM
+#ifdef USE_UCX
+    /* The UCX transport counts outstanding puts in "completion", so it must
+     * start at zero and is armed by shmem_internal_put_nb itself. */
+    long completion = 0;
+#else
     // "completion" set to 1 to wait for completion of put operation initiated
     // by shmem_internal_put_nb, even if "completion" not incremented in call 
     // to shmem_internal_put_nb.
     long completion = 1;
+#endif
     shmem_internal_put_nb(SHMEM_CTX_DEFAULT, dest, source, nelems,
                           shmem_internal_my_pe, &completion);
     shmem_internal_put_wait(SHMEM_CTX_DEFAULT, &completion);

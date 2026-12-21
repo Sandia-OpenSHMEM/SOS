@@ -62,7 +62,13 @@ void shmem_transport_ucx_cb_complete(void *request, ucs_status_t status, void *u
     if (status != UCS_OK)
         RAISE_ERROR_STR("Error while completing operation");
 
-    __atomic_store_n((long*)user_data, 1, __ATOMIC_RELEASE);
+    /* The request was allocated by UCX (no UCP_OP_ATTR_FIELD_REQUEST), so it
+     * must be released here.  Releasing the outstanding count must be the last
+     * access to user_data: once the count reaches zero, the waiter in
+     * shmem_transport_put_wait may return and the counter (typically a caller
+     * stack variable) can go out of scope. */
+    ucp_request_free(request);
+    __atomic_fetch_sub((long*)user_data, 1, __ATOMIC_RELEASE);
     return;
 }
 

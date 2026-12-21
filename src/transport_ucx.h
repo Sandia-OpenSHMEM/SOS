@@ -120,15 +120,22 @@ ucs_status_t shmem_transport_ucx_release_op(ucs_status_ptr_t req) {
     }
 }
 
+/* Finish the local completion accounting for an operation that was armed with
+ * a +1 on *completion before it was posted (see shmem_transport_put_nb).
+ * Immediate completion and error returns never invoke the completion
+ * callback, so the arming increment is released here.  A pending request is
+ * owned by UCX and is released by the callback: it must not be freed or
+ * dereferenced here, since freeing it would cancel the callback and leave the
+ * outstanding count armed forever. */
 static inline
 ucs_status_t shmem_transport_ucx_post_cb_op(ucs_status_ptr_t req, void *completion) {
     if (req == NULL) {
-        __atomic_store_n((long*)completion, 0, __ATOMIC_RELEASE);
+        __atomic_fetch_sub((long*)completion, 1, __ATOMIC_RELEASE);
         return UCS_OK;
     } else if (UCS_PTR_IS_ERR(req)) {
+        __atomic_fetch_sub((long*)completion, 1, __ATOMIC_RELEASE);
         return UCS_PTR_STATUS(req);
     } else {
-        ucp_request_free(req);
         return UCS_INPROGRESS;
     }
 }
@@ -265,6 +272,12 @@ shmem_transport_put_nb(shmem_transport_ctx_t* ctx, void *target, const void *sou
     };
 
     shmem_transport_ucx_get_mr(target, pe, &remote_addr, &rkey);
+
+    /* *completion counts the puts that are still outstanding and is often
+     * shared by a batch of puts (e.g. ibput, broadcast).  Arm it before posting
+     * so that a callback which runs before ucp_put_nbx returns always has a
+     * count to release. */
+    __atomic_fetch_add(completion, 1, __ATOMIC_RELAXED);
 
     ucs_status_ptr_t pstatus = ucp_put_nbx(shmem_transport_peers[pe].ep, source,
                                            len, (uint64_t) remote_addr, rkey, &param);
