@@ -155,6 +155,16 @@ endif !USE_PMI1
 endif !USE_PMI_MPI
 endif !USE_PMI_SIMPLE
 
+# shmem_init() must fail cleanly when OFI_FABRIC/OFI_DOMAIN match no fabric.
+# The test starts its own single-PE jobs, so it does not use TEST_RUNNER.
+if USE_OFI
+check_PROGRAMS = init_no_fabric
+TESTS = init_no_fabric
+init_no_fabric_SOURCES = test/init_no_fabric.c
+init_no_fabric_LDADD = libsma.la
+init_no_fabric_LDFLAGS = $(AM_LDFLAGS) $(LIBTOOL_WRAPPER_LDFLAGS)
+endif
+
 pkgconfig_DATA = sandia-openshmem.pc
 
 bin_SCRIPTS = oshcc oshrun

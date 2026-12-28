@@ -1622,7 +1622,7 @@ int query_for_fabric(struct fabric_info *info)
                        info->prov_name != NULL ? info->prov_name : "<auto>",
                        info->fabric_name != NULL ? info->fabric_name : "<auto>",
                        info->domain_name != NULL ? info->domain_name : "<auto>");
-        return ret;
+        return 1;
     }
 
     if (info->p_info->ep_attr->max_msg_size > 0) {

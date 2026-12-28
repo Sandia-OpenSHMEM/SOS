@@ -55,6 +55,7 @@ src/data_f.c
 src/synchronization_c.c
 src/build_info.h
 src/sos.pc
+src/init_no_fabric
 bindings/generate_bind_c11_extras
 bindings/generate_bind_cxx_extras
 bindings/shmem_bind_c11_extras.m4
